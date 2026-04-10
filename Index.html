@@ -1,0 +1,1011 @@
+
+<style>
+*{margin:0;padding:0;box-sizing:border-box}
+body{background:#000;overflow:hidden}
+#root{width:100%;height:600px;background:#000;font-family:monospace;position:relative;overflow:hidden}
+canvas{display:block}
+#ui{position:absolute;top:0;left:0;width:100%;height:100%;pointer-events:none}
+.clickable{pointer-events:all;cursor:pointer}
+#statusBar{position:absolute;bottom:0;left:0;width:100%;height:60px;background:#1a0a00;border-top:3px solid #f80;display:flex;align-items:center;padding:0 8px;gap:6px}
+.bodyPart{width:28px;height:28px;position:relative;display:inline-block}
+.bodyPart canvas{width:28px;height:28px}
+#hud{position:absolute;top:0;left:0;width:100%;height:36px;background:#0a001a;border-bottom:3px solid #80f;display:flex;align-items:center;padding:0 8px;gap:10px;font-size:12px;color:#0ff}
+.hudItem{color:#ff0;font-weight:bold}
+#messageBox{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);background:#0008;border:2px solid #f80;color:#ff0;padding:10px 20px;font-size:14px;text-align:center;display:none;min-width:200px;pointer-events:all}
+#wirePanel{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);background:#001100;border:3px solid #0f0;padding:20px;display:none;pointer-events:all;min-width:300px;color:#0f0;font-size:12px}
+#menuScreen{position:absolute;top:0;left:0;width:100%;height:100%;background:#000014;display:flex;flex-direction:column;align-items:center;justify-content:center;pointer-events:all}
+#gameCanvas{position:absolute;top:0;left:0}
+#questPanel{position:absolute;right:5px;top:40px;width:130px;background:#00001a;border:1px solid #00f;padding:5px;font-size:10px;color:#88f;display:none}
+#savePanel{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);background:#000820;border:3px solid #08f;padding:20px;display:none;pointer-events:all;min-width:280px;color:#08f;font-size:12px}
+</style>
+
+<div id="root">
+<canvas id="gameCanvas"></canvas>
+<div id="ui">
+  <div id="menuScreen">
+    <canvas id="menuCanvas" width="600" height="600"></canvas>
+  </div>
+
+  <div id="hud" style="display:none">
+    <span>💣</span><span class="hudItem" id="minesLeft">0</span>
+    <span>⏱</span><span class="hudItem" id="timer">0</span>
+    <span>🏆</span><span class="hudItem" id="score">0</span>
+    <span>📅</span><span class="hudItem" id="dayInfo">День 1</span>
+    <span id="questHudInfo" style="color:#f80;font-size:10px"></span>
+    <span style="margin-left:auto;color:#0ff;font-size:10px" id="musicInfo">♪ Трек 1</span>
+    <button class="clickable" onclick="showSavePanel()" style="margin-left:4px;background:#003;border:1px solid #08f;color:#08f;font-size:10px;padding:2px 6px;cursor:pointer">СОХРАНИТЬ</button>
+  </div>
+
+  <div id="questPanel">
+    <div style="color:#ff0;font-weight:bold;margin-bottom:4px">⚡ КВЕСТЫ</div>
+    <div id="questList"></div>
+  </div>
+
+  <div id="statusBar" style="display:none">
+    <canvas id="faceCanvas" width="40" height="40" class="clickable" onclick="faceClick()"></canvas>
+    <div style="flex:1;display:flex;flex-direction:column;gap:2px">
+      <div style="display:flex;gap:3px;align-items:center">
+        <span style="color:#f80;font-size:10px">❤️</span>
+        <div style="background:#300;width:80px;height:8px;border:1px solid #f00"><div id="hpBar" style="background:#f00;height:100%;width:100%"></div></div>
+        <span id="hpNum" style="color:#f00;font-size:9px">100</span>
+      </div>
+      <div style="display:flex;gap:3px;align-items:center">
+        <span style="color:#08f;font-size:10px">🛡</span>
+        <div style="background:#003;width:80px;height:8px;border:1px solid #08f"><div id="armorBar" style="background:#08f;height:100%;width:100%"></div></div>
+        <span id="armorNum" style="color:#08f;font-size:9px">100</span>
+      </div>
+    </div>
+    <canvas id="bodyCanvas" width="160" height="55"></canvas>
+    <div id="injuryLog" style="color:#f44;font-size:9px;max-width:100px;overflow:hidden;max-height:50px"></div>
+    <div style="margin-left:auto;display:flex;flex-direction:column;gap:2px">
+      <span style="color:#f80;font-size:9px" id="dayNight">☀️ ДЕНЬ</span>
+      <span style="color:#ff0;font-size:9px" id="depthInfo">Уровень 1</span>
+    </div>
+  </div>
+
+  <div id="messageBox" class="clickable" onclick="dismissMessage()">
+    <div id="messageText"></div>
+    <div style="font-size:10px;color:#888;margin-top:6px">[нажмите чтобы продолжить]</div>
+  </div>
+
+  <div id="wirePanel">
+    <div style="color:#ff0;font-weight:bold;margin-bottom:8px;font-size:14px">⚡ ЦЕПЬ АКТИВИРОВАНА!</div>
+    <canvas id="circuitCanvas" width="280" height="180"></canvas>
+    <div style="margin-top:8px;color:#0f0;font-size:11px" id="circuitDesc"></div>
+    <div style="margin-top:10px;display:flex;gap:10px;justify-content:center">
+      <button class="clickable" id="redWireBtn" onclick="cutWire('red')" style="background:#300;border:2px solid #f00;color:#f44;padding:8px 16px;font-size:13px;cursor:pointer;font-family:monospace">✂ КРАСНЫЙ</button>
+      <button class="clickable" id="blueWireBtn" onclick="cutWire('blue')" style="background:#003;border:2px solid #00f;color:#44f;padding:8px 16px;font-size:13px;cursor:pointer;font-family:monospace">✂ СИНИЙ</button>
+    </div>
+    <div style="margin-top:6px;color:#f80;font-size:10px;text-align:center" id="wireTimer">Осталось: 10с</div>
+  </div>
+
+  <div id="savePanel">
+    <div style="color:#ff0;font-weight:bold;margin-bottom:10px;font-size:14px">💾 СОХРАНЕНИЕ / ЗАГРУЗКА</div>
+    <div id="saveSlots" style="display:flex;flex-direction:column;gap:6px"></div>
+    <button class="clickable" onclick="hideSavePanel()" style="margin-top:10px;background:#020;border:1px solid #08f;color:#08f;padding:4px 12px;cursor:pointer;font-family:monospace;width:100%">ЗАКРЫТЬ</button>
+  </div>
+</div>
+</div>
+
+<script>
+const AC=document.getElementById('gameCanvas');
+const CTX=AC.getContext('2d');
+const MC=document.getElementById('menuCanvas');
+const MCTX=MC.getContext('2d');
+const FC=document.getElementById('faceCanvas');
+const FCTX=FC.getContext('2d');
+const BC=document.getElementById('bodyCanvas');
+const BCTX=BC.getContext('2d');
+const CC=document.getElementById('circuitCanvas');
+const CCTX=CC.getContext('2d');
+
+const W=600,H=600;
+AC.width=W;AC.height=H;
+
+const AudioCtx=window.AudioContext||window.webkitAudioContext;
+let aCtx=null;
+let masterGain=null;
+let musicTimeout=null;
+let currentTrack=0;
+let gameState='menu';
+let menuAnimFrame=0;
+let gameAnimFrame=0;
+
+const CELL=32;
+const COLS=16;
+const ROWS=14;
+const BOARD_X=8;
+const BOARD_Y=38;
+
+let board=[],revealed=[],flagged=[],wired=[];
+let totalMines=0,minesLeft=0,score=0,timer=0,timerInterval=null;
+let gameOver=false,gameWon=false;
+let day=1,isDay=true,dayProgress=0;
+let hp=100,armor=100;
+let injuries={leftArm:false,rightArm:false,leftLeg:false,rightLeg:false};
+let currentWireCell=null,wireTimerVal=10,wireInterval=null;
+let correctWire='';
+let quests=[];
+let messages=[];
+let showingMessage=false;
+let pendingExplosions=[];
+let blinkFrame=0;
+let pendingCells=[];
+let particles=[];
+let faceState='normal';
+let snarkyIndex=0;
+let totalFlags=0;
+let bombsDefused=0;
+let bombsExploded=0;
+
+const snarkyMessages=[
+  "Отличная работа, гений!",
+  "Ах, снова флажок не там. Классика жанра.",
+  "Ты уверен? Ну-ну...",
+  "Мина найдена! Теперь только доживи до конца.",
+  "Осталась одна нога. Удобно для экономии на обуви!",
+  "Ты не боишься смерти? Или просто не думаешь?",
+  "Профессионал! Жаль, что пальцев больше нет.",
+  "Красиво взорвалось. Аплодисменты!",
+  "Твоя страховая будет рыдать.",
+  "Сапёр — самая безопасная профессия. Говорили они.",
+];
+
+function initAudio(){
+  if(!aCtx){aCtx=new AudioCtx();masterGain=aCtx.createGain();masterGain.gain.value=0.3;masterGain.connect(aCtx.destination)}
+  if(aCtx.state==='suspended')aCtx.resume();
+}
+
+function playNote(freq,start,dur,type='square',vol=0.3,detune=0){
+  if(!aCtx)return;
+  const o=aCtx.createOscillator();
+  const g=aCtx.createGain();
+  o.type=type;
+  o.frequency.value=freq;
+  o.detune.value=detune;
+  g.gain.setValueAtTime(0,start);
+  g.gain.linearRampToValueAtTime(vol,start+0.01);
+  g.gain.exponentialRampToValueAtTime(0.001,start+dur);
+  o.connect(g);g.connect(masterGain);
+  o.start(start);o.stop(start+dur+0.05);
+}
+
+function playChord(freqs,start,dur,type='square',vol=0.15){
+  freqs.forEach(f=>playNote(f,start,dur,type,vol));
+}
+
+const notes={
+  C3:130.81,D3:146.83,E3:164.81,F3:174.61,G3:196,A3:220,B3:246.94,
+  C4:261.63,D4:293.66,E4:329.63,F4:349.23,G4:392,A4:440,B4:493.88,
+  C5:523.25,D5:587.33,E5:659.25,F5:698.46,G5:783.99,A5:880,
+  Cs4:277.18,Ds4:311.13,Fs4:369.99,Gs4:415.3,As4:466.16,
+  Cs5:554.37,Ds5:622.25,Fs5:739.99,Gs5:830.61
+};
+
+const menuMelody=[
+  [notes.C4,0.5],[notes.E4,0.25],[notes.G4,0.25],[notes.C5,0.5],[notes.B4,0.25],[notes.G4,0.25],
+  [notes.A4,0.5],[notes.F4,0.25],[notes.A4,0.25],[notes.G4,0.75],[notes.G4,0.25],
+  [notes.F4,0.5],[notes.D4,0.25],[notes.F4,0.25],[notes.E4,0.5],[notes.C4,0.25],[notes.E4,0.25],
+  [notes.D4,0.5],[notes.B3,0.25],[notes.D4,0.25],[notes.C4,1.0],
+  [notes.G4,0.5],[notes.Fs4,0.25],[notes.G4,0.25],[notes.A4,0.5],[notes.Gs4,0.25],[notes.A4,0.25],
+  [notes.B4,0.5],[notes.A4,0.25],[notes.G4,0.25],[notes.Fs4,0.5],[notes.E4,0.5],
+  [notes.D4,0.25],[notes.E4,0.25],[notes.Fs4,0.25],[notes.G4,0.25],[notes.A4,0.25],[notes.B4,0.25],[notes.C5,0.25],[notes.D5,0.25],
+  [notes.E5,1.5],[notes.E5,0.5],
+];
+
+const menuBass=[
+  [notes.C3,1.0],[notes.G3,1.0],[notes.F3,1.0],[notes.G3,1.0],
+  [notes.A3,1.0],[notes.E3,1.0],[notes.F3,1.0],[notes.C3,1.0],
+  [notes.A3,1.0],[notes.D3,1.0],[notes.G3,1.0],[notes.C3,1.0],
+  [notes.F3,1.0],[notes.G3,1.0],[notes.C3,2.0],
+];
+
+function playMenuMusic(){
+  if(!aCtx)return;
+  const now=aCtx.currentTime;
+  let t=now;
+  menuMelody.forEach(([freq,dur])=>{playNote(freq,t,dur*0.9,'square',0.25);t+=dur;});
+  let tb=now;
+  menuBass.forEach(([freq,dur])=>{playNote(freq,tb,dur*0.85,'triangle',0.18);tb+=dur;});
+  const totalDur=menuMelody.reduce((s,[,d])=>s+d,0);
+  musicTimeout=setTimeout(playMenuMusic,(totalDur)*1000-50);
+}
+
+const tracks=[
+  {name:'Марш Сапёра',data:()=>generateTrack1()},
+  {name:'Тихий Минёр',data:()=>generateTrack2()},
+  {name:'Ожидание Взрыва',data:()=>generateTrack3()},
+  {name:'Победный Марш',data:()=>generateTrack4()},
+  {name:'Полночный Дозор',data:()=>generateTrack5()},
+];
+
+function generateTrack1(){
+  const t=aCtx.currentTime;
+  const mel=[
+    [notes.E4,0.25],[notes.E4,0.25],[notes.F4,0.25],[notes.G4,0.25],
+    [notes.G4,0.25],[notes.F4,0.25],[notes.E4,0.25],[notes.D4,0.25],
+    [notes.C4,0.25],[notes.C4,0.25],[notes.D4,0.25],[notes.E4,0.25],
+    [notes.E4,0.375],[notes.D4,0.125],[notes.D4,0.5],
+    [notes.E4,0.25],[notes.E4,0.25],[notes.F4,0.25],[notes.G4,0.25],
+    [notes.G4,0.25],[notes.F4,0.25],[notes.E4,0.25],[notes.D4,0.25],
+    [notes.C4,0.25],[notes.C4,0.25],[notes.D4,0.25],[notes.E4,0.25],
+    [notes.D4,0.375],[notes.C4,0.125],[notes.C4,0.5],
+  ];
+  let mt=t;mel.forEach(([f,d])=>{playNote(f,mt,d*0.85,'square',0.2);mt+=d;});
+  const bass=[
+    [notes.C3,0.5],[notes.G3,0.5],[notes.C3,0.5],[notes.G3,0.5],
+    [notes.F3,0.5],[notes.C3,0.5],[notes.G3,0.5],[notes.G3,0.5],
+  ];
+  let bt=t;bass.forEach(([f,d])=>{playNote(f,bt,d*0.8,'triangle',0.15);bt+=d;});
+  return mel.reduce((s,[,d])=>s+d,0);
+}
+
+function generateTrack2(){
+  const t=aCtx.currentTime;
+  const mel=[
+    [notes.A4,0.5],[notes.G4,0.5],[notes.E4,0.5],[notes.C4,0.5],
+    [notes.D4,0.5],[notes.F4,0.5],[notes.E4,1.0],
+    [notes.G4,0.5],[notes.A4,0.5],[notes.B4,0.5],[notes.A4,0.5],
+    [notes.G4,0.5],[notes.E4,0.5],[notes.C4,1.0],
+    [notes.F4,0.5],[notes.G4,0.5],[notes.A4,0.5],[notes.G4,0.5],
+    [notes.E4,0.5],[notes.D4,0.5],[notes.C4,0.5],[notes.D4,0.5],
+    [notes.E4,0.5],[notes.F4,0.5],[notes.G4,0.5],[notes.A4,0.5],
+    [notes.G4,0.75],[notes.F4,0.25],[notes.E4,1.0],
+  ];
+  let mt=t;mel.forEach(([f,d])=>{playNote(f,mt,d*0.9,'triangle',0.2);mt+=d;});
+  return mel.reduce((s,[,d])=>s+d,0);
+}
+
+function generateTrack3(){
+  const t=aCtx.currentTime;
+  const mel=[
+    [notes.E4,0.375],[notes.Ds4,0.125],[notes.E4,0.375],[notes.Ds4,0.125],[notes.E4,0.25],[notes.B3,0.25],[notes.D4,0.25],[notes.C4,0.25],
+    [notes.A3,0.5],[notes.C3,0.25],[notes.E3,0.25],[notes.A3,0.5],[notes.B3,0.5],
+    [notes.E3,0.25],[notes.Gs4,0.25],[notes.B3,0.25],[notes.C4,0.25],[notes.E4,0.5],[notes.A4,0.5],
+    [notes.B4,0.5],[notes.C5,0.25],[notes.B4,0.25],[notes.A4,1.0],
+  ];
+  let mt=t;mel.forEach(([f,d])=>{playNote(f,mt,d*0.85,'sawtooth',0.15);mt+=d;});
+  return mel.reduce((s,[,d])=>s+d,0);
+}
+
+function generateTrack4(){
+  const t=aCtx.currentTime;
+  const mel=[
+    [notes.C4,0.25],[notes.D4,0.25],[notes.E4,0.25],[notes.F4,0.25],
+    [notes.G4,0.5],[notes.G4,0.5],
+    [notes.A4,0.25],[notes.G4,0.25],[notes.F4,0.25],[notes.E4,0.25],
+    [notes.D4,0.5],[notes.D4,0.5],
+    [notes.E4,0.25],[notes.F4,0.25],[notes.G4,0.25],[notes.A4,0.25],
+    [notes.B4,0.5],[notes.C5,0.5],
+    [notes.D5,0.25],[notes.C5,0.25],[notes.B4,0.25],[notes.A4,0.25],
+    [notes.G4,0.75],[notes.G4,0.25],
+    [notes.C5,0.5],[notes.B4,0.25],[notes.A4,0.25],[notes.G4,0.5],[notes.F4,0.5],
+    [notes.E4,0.5],[notes.D4,0.5],[notes.C4,1.0],
+  ];
+  let mt=t;mel.forEach(([f,d])=>{playNote(f,mt,d*0.9,'square',0.22);mt+=d;});
+  const bass=[
+    [notes.C3,1.0],[notes.G3,1.0],[notes.F3,1.0],[notes.G3,1.0],
+    [notes.A3,1.0],[notes.F3,1.0],[notes.G3,1.0],[notes.C3,1.0],
+    [notes.F3,0.5],[notes.G3,0.5],[notes.C3,2.0],
+  ];
+  let bt=t;bass.forEach(([f,d])=>{playNote(f,bt,d*0.8,'triangle',0.15);bt+=d;});
+  return mel.reduce((s,[,d])=>s+d,0);
+}
+
+function generateTrack5(){
+  const t=aCtx.currentTime;
+  const mel=[
+    [notes.A4,0.5],[notes.A4,0.5],[notes.G4,0.5],[notes.E4,0.5],
+    [notes.Fs4,0.5],[notes.A4,0.5],[notes.G4,1.0],
+    [notes.E4,0.5],[notes.E4,0.5],[notes.D4,0.5],[notes.B3,0.5],
+    [notes.Cs4,0.5],[notes.E4,0.5],[notes.D4,1.0],
+    [notes.G4,0.5],[notes.Fs4,0.25],[notes.E4,0.25],[notes.D4,0.5],[notes.E4,0.5],
+    [notes.Cs4,0.5],[notes.D4,0.5],[notes.E4,1.0],
+    [notes.A4,0.5],[notes.B4,0.5],[notes.Cs5,0.5],[notes.A4,0.5],
+    [notes.G4,0.5],[notes.Fs4,0.5],[notes.E4,1.5],[notes.D4,0.5],
+  ];
+  let mt=t;mel.forEach(([f,d])=>{playNote(f,mt,d*0.88,'triangle',0.18);mt+=d;});
+  return mel.reduce((s,[,d])=>s+d,0);
+}
+
+function playGameMusic(){
+  if(!aCtx||gameState!=='game')return;
+  if(musicTimeout)clearTimeout(musicTimeout);
+  const n=currentTrack%5;
+  document.getElementById('musicInfo').textContent='♪ '+tracks[n].name;
+  const dur=tracks[n].data();
+  currentTrack++;
+  musicTimeout=setTimeout(playGameMusic,(dur*1000)-100);
+}
+
+function playSFX(type){
+  if(!aCtx)return;
+  const t=aCtx.currentTime;
+  if(type==='click'){playNote(800,t,0.05,'square',0.1);}
+  else if(type==='reveal'){playNote(440+Math.random()*200,t,0.08,'square',0.08);playNote(600+Math.random()*300,t+0.04,0.08,'square',0.06);}
+  else if(type==='flag'){playNote(660,t,0.05,'square',0.12);playNote(880,t+0.05,0.05,'square',0.10);}
+  else if(type==='boom'){
+    for(let i=0;i<8;i++){
+      const g=aCtx.createGain();const buf=aCtx.createBuffer(1,aCtx.sampleRate*0.5,aCtx.sampleRate);
+      const d=buf.getChannelData(0);for(let j=0;j<d.length;j++)d[j]=(Math.random()*2-1)*Math.exp(-j/(aCtx.sampleRate*0.1));
+      const s=aCtx.createBufferSource();s.buffer=buf;
+      g.gain.setValueAtTime(0.4,t+i*0.03);g.gain.exponentialRampToValueAtTime(0.001,t+0.5+i*0.03);
+      s.connect(g);g.connect(masterGain);s.start(t+i*0.03);
+    }
+    playNote(80,t,0.3,'sawtooth',0.4);playNote(60,t+0.1,0.4,'sawtooth',0.3);
+  }
+  else if(type==='defuse'){
+    [523,659,784,1047].forEach((f,i)=>playNote(f,t+i*0.08,0.15,'square',0.15));
+  }
+  else if(type==='wire'){playNote(200,t,0.1,'sawtooth',0.2);playNote(300,t+0.05,0.1,'sawtooth',0.15);}
+  else if(type==='hurt'){playNote(150,t,0.1,'sawtooth',0.3);playNote(100,t+0.05,0.15,'sawtooth',0.25);}
+  else if(type==='levelup'){[523,659,784,1047,1319].forEach((f,i)=>playNote(f,t+i*0.1,0.2,'square',0.2));}
+}
+
+function initBoard(level){
+  const mineCount=Math.min(10+level*5,40);
+  board=Array(ROWS).fill(null).map(()=>Array(COLS).fill(0));
+  revealed=Array(ROWS).fill(null).map(()=>Array(COLS).fill(false));
+  flagged=Array(ROWS).fill(null).map(()=>Array(COLS).fill(false));
+  wired=Array(ROWS).fill(null).map(()=>Array(COLS).fill(false));
+  totalMines=mineCount;minesLeft=mineCount;
+  let placed=0;
+  while(placed<mineCount){
+    const r=Math.floor(Math.random()*ROWS),c=Math.floor(Math.random()*COLS);
+    if(board[r][c]!=='M'){board[r][c]='M';placed++;}
+  }
+  for(let r=0;r<ROWS;r++)for(let c=0;c<COLS;c++){
+    if(board[r][c]==='M')continue;
+    let cnt=0;
+    for(let dr=-1;dr<=1;dr++)for(let dc=-1;dc<=1;dc++){
+      const nr=r+dr,nc=c+dc;
+      if(nr>=0&&nr<ROWS&&nc>=0&&nc<COLS&&board[nr][nc]==='M')cnt++;
+    }
+    board[r][c]=cnt;
+  }
+  const wiredCount=Math.floor(mineCount*0.4);
+  let wiredPlaced=0;
+  while(wiredPlaced<wiredCount){
+    const r=Math.floor(Math.random()*ROWS),c=Math.floor(Math.random()*COLS);
+    if(board[r][c]==='M'&&!wired[r][c]){wired[r][c]=true;wiredPlaced++;}
+  }
+}
+
+function generateQuests(){
+  quests=[
+    {id:'q1',title:'Первые флаги',desc:'Поставь 5 флажков',target:5,progress:0,done:false,reward:50,type:'flags'},
+    {id:'q2',title:'Выживший',desc:'Разминируй 3 мины',target:3,progress:0,done:false,reward:100,type:'defuse'},
+    {id:'q3',title:'Живой труп',desc:'Получи 3 ранения',target:3,progress:0,done:false,reward:200,type:'injuries'},
+  ];
+  updateQuestUI();
+}
+
+function updateQuestUI(){
+  const ql=document.getElementById('questList');
+  ql.innerHTML=quests.map(q=>`<div style="margin-bottom:4px;color:${q.done?'#0f0':'#88f'}">
+    ${q.done?'✓':'○'} ${q.title}<br>
+    <span style="color:#aaa">${q.progress}/${q.target}</span>
+  </div>`).join('');
+  const hq=document.getElementById('questHudInfo');
+  const active=quests.filter(q=>!q.done);
+  hq.textContent=active.length>0?('📋 '+active[0].title):'';
+}
+
+function checkQuests(){
+  quests.forEach(q=>{
+    if(q.done)return;
+    let prog=q.progress;
+    if(q.type==='flags')prog=totalFlags;
+    else if(q.type==='defuse')prog=bombsDefused;
+    else if(q.type==='injuries')prog=Object.values(injuries).filter(Boolean).length;
+    q.progress=Math.min(prog,q.target);
+    if(q.progress>=q.target&&!q.done){
+      q.done=true;score+=q.reward;
+      showMessage(`✅ КВЕСТ ВЫПОЛНЕН!\n"${q.title}"\n+${q.reward} очков`,'quest');
+      playSFX('levelup');
+    }
+  });
+  updateQuestUI();
+}
+
+function startGame(level=1){
+  if(musicTimeout)clearTimeout(musicTimeout);
+  gameState='game';
+  document.getElementById('menuScreen').style.display='none';
+  document.getElementById('hud').style.display='flex';
+  document.getElementById('statusBar').style.display='flex';
+  document.getElementById('questPanel').style.display='block';
+  AC.style.display='block';
+  initBoard(level);
+  score=0;timer=0;gameOver=false;gameWon=false;
+  hp=100;armor=100;injuries={leftArm:false,rightArm:false,leftLeg:false,rightLeg:false};
+  particles=[];pendingExplosions=[];totalFlags=0;bombsDefused=0;bombsExploded=0;
+  day=level;isDay=true;dayProgress=0;faceState='normal';
+  generateQuests();
+  updateHUD();
+  if(timerInterval)clearInterval(timerInterval);
+  timerInterval=setInterval(()=>{
+    if(!gameOver&&!gameWon&&gameState==='game'){
+      timer++;dayProgress+=0.5;
+      if(dayProgress>=60){dayProgress=0;isDay=!isDay;updateDayNight();}
+      updateHUD();
+    }
+  },1000);
+  initAudio();
+  currentTrack=0;
+  playGameMusic();
+  gameLoop();
+  drawBody();drawFace();
+}
+
+function updateDayNight(){
+  document.getElementById('dayNight').textContent=isDay?'☀️ ДЕНЬ':'🌙 НОЧЬ';
+  if(!isDay)day++;
+  document.getElementById('dayInfo').textContent='День '+day;
+}
+
+function updateHUD(){
+  document.getElementById('minesLeft').textContent=minesLeft;
+  document.getElementById('timer').textContent=timer+'s';
+  document.getElementById('score').textContent=score;
+  document.getElementById('hpBar').style.width=hp+'%';
+  document.getElementById('hpNum').textContent=hp;
+  document.getElementById('armorBar').style.width=armor+'%';
+  document.getElementById('armorNum').textContent=armor;
+  document.getElementById('depthInfo').textContent='Уровень '+day;
+}
+
+function revealCell(r,c){
+  if(r<0||r>=ROWS||c<0||c>=COLS||revealed[r][c]||flagged[r][c])return;
+  revealed[r][c]=true;
+  playSFX('reveal');
+  if(board[r][c]==='M'){
+    if(wired[r][c]){
+      showWirePanel(r,c);
+    } else {
+      triggerExplosion(r,c,true);
+    }
+    return;
+  }
+  if(board[r][c]===0){
+    for(let dr=-1;dr<=1;dr++)for(let dc=-1;dc<=1;dc++)revealCell(r+dr,c+dc);
+  }
+  score+=10;
+  checkWin();
+}
+
+function triggerExplosion(r,c,fromMine){
+  playSFX('boom');
+  bombsExploded++;
+  for(let i=0;i<20;i++){
+    particles.push({x:BOARD_X+c*CELL+CELL/2,y:BOARD_Y+r*CELL+CELL/2,vx:(Math.random()-0.5)*8,vy:(Math.random()-0.5)*8,life:1,color:Math.random()<0.5?'#f80':'#f00',size:3+Math.random()*5});
+  }
+  if(fromMine){
+    const rand=Math.random();
+    const injuryLog=document.getElementById('injuryLog');
+    let msg='';
+    if(rand<0.25&&hp>0){
+      hp=Math.max(0,hp-30);armor=Math.max(0,armor-20);
+      if(!injuries.rightArm&&rand<0.12){injuries.rightArm=true;msg='💥 Оторвало правую руку!';playSFX('hurt');}
+      else if(!injuries.leftLeg&&rand<0.25){injuries.leftLeg=true;msg='💥 Оторвало левую ногу!';playSFX('hurt');}
+      else if(!injuries.leftArm){injuries.leftArm=true;msg='💥 Оторвало левую руку!';playSFX('hurt');}
+      else if(!injuries.rightLeg){injuries.rightLeg=true;msg='💥 Оторвало правую ногу!';playSFX('hurt');}
+      else{hp=0;msg='💀 САПЁР ПОГИБ!';}
+    } else if(rand<0.6){
+      hp=Math.max(0,hp-50);armor=Math.max(0,armor-40);
+      msg='💥 Тяжёлое ранение! -50 HP';playSFX('hurt');
+    } else {
+      hp=0;msg='💀 ПРЯМОЕ ПОПАДАНИЕ!';
+    }
+    if(msg){injuryLog.textContent=msg;setTimeout(()=>injuryLog.textContent='',3000);}
+    drawBody();drawFace();updateHUD();
+    checkQuests();
+    if(hp<=0){
+      gameOver=true;
+      faceState='dead';drawFace();
+      setTimeout(()=>showMessage('💀 САПЁР ПОГИБ!\n\n'+getSnarkyComment()+'\n\nОчки: '+score,'gameover'),800);
+    }
+  }
+}
+
+function getSnarkyComment(){return snarkyMessages[snarkyIndex++%snarkyMessages.length];}
+
+function showWirePanel(r,c){
+  currentWireCell={r,c};
+  wireTimerVal=10;
+  correctWire=Math.random()<0.5?'red':'blue';
+  const panel=document.getElementById('wirePanel');
+  panel.style.display='block';
+  drawCircuit(r,c);
+  startWireTimer();
+}
+
+function generateCircuitComponents(r,c){
+  const seed=(r*COLS+c)*7+day*13;
+  const components=[];
+  const types=['R','C','L','D','T','Z'];
+  const vals=['4.7kΩ','10μF','100μH','1N4148','BC547','5.1V'];
+  const numComponents=3+((seed)%3);
+  for(let i=0;i<numComponents;i++){
+    const idx=(seed+i*3)%types.length;
+    components.push({type:types[idx],val:vals[idx],side:(i%2===0)?'red':'blue'});
+  }
+  correctWire=determineCorrectWire(components,seed);
+  return components;
+}
+
+function determineCorrectWire(components,seed){
+  let redImpedance=0,blueImpedance=0;
+  components.forEach(c=>{
+    const v=parseInt(c.val)||10;
+    if(c.side==='red'){
+      if(c.type==='R')redImpedance+=v;
+      else if(c.type==='C')redImpedance-=v;
+      else if(c.type==='L')redImpedance+=v*2;
+      else if(c.type==='D')redImpedance+=50;
+      else if(c.type==='T')redImpedance+=100;
+      else if(c.type==='Z')blueImpedance+=30;
+    } else {
+      if(c.type==='R')blueImpedance+=v;
+      else if(c.type==='C')blueImpedance-=v;
+      else if(c.type==='L')blueImpedance+=v*2;
+      else if(c.type==='D')blueImpedance+=50;
+      else if(c.type==='T')blueImpedance+=100;
+      else if(c.type==='Z')redImpedance+=30;
+    }
+  });
+  return redImpedance>blueImpedance?'blue':'red';
+}
+
+function drawCircuit(r,c){
+  CCTX.fillStyle='#001100';CCTX.fillRect(0,0,280,180);
+  const components=generateCircuitComponents(r,c);
+  CCTX.strokeStyle='#0f0';CCTX.lineWidth=2;
+  CCTX.beginPath();CCTX.moveTo(10,90);CCTX.lineTo(40,90);CCTX.stroke();
+  CCTX.beginPath();CCTX.moveTo(240,90);CCTX.lineTo(270,90);CCTX.stroke();
+  CCTX.fillStyle='#ff0';CCTX.font='10px monospace';CCTX.fillText('МИНА',110,20);
+  CCTX.strokeStyle='#f80';CCTX.beginPath();CCTX.arc(140,40,15,0,Math.PI*2);CCTX.stroke();
+  CCTX.fillStyle='#f80';CCTX.fillText('💣',133,45);
+  CCTX.strokeStyle='#f00';CCTX.lineWidth=2;
+  CCTX.beginPath();CCTX.moveTo(40,90);CCTX.lineTo(40,50);CCTX.lineTo(125,50);CCTX.stroke();
+  CCTX.strokeStyle='#00f';
+  CCTX.beginPath();CCTX.moveTo(40,90);CCTX.lineTo(40,130);CCTX.lineTo(125,130);CCTX.stroke();
+  CCTX.strokeStyle='#f00';CCTX.lineWidth=2;
+  CCTX.beginPath();CCTX.moveTo(155,50);CCTX.lineTo(240,50);CCTX.lineTo(240,90);CCTX.stroke();
+  CCTX.strokeStyle='#00f';
+  CCTX.beginPath();CCTX.moveTo(155,130);CCTX.lineTo(240,130);CCTX.lineTo(240,90);CCTX.stroke();
+  let redX=70,blueX=70;
+  components.forEach((comp,i)=>{
+    const y=comp.side==='red'?50:130;
+    const x=redX+i*40;
+    drawComponent(CCTX,comp,x-15,y-15,30,30);
+  });
+  const redComp=components.filter(c=>c.side==='red');
+  const blueComp=components.filter(c=>c.side==='blue');
+  const descLines=[];
+  redComp.forEach(c=>descLines.push(`🔴 ${c.type}(${c.val})`));
+  blueComp.forEach(c=>descLines.push(`🔵 ${c.type}(${c.val})`));
+  const compNames={'R':'Резистор','C':'Конденсатор','L':'Катушка','D':'Диод','T':'Транзистор','Z':'Стабилитрон'};
+  document.getElementById('circuitDesc').innerHTML=
+    components.map(c=>`<span style="color:${c.side==='red'?'#f44':'#44f'}">${c.side==='red'?'🔴':'🔵'} ${compNames[c.type]||c.type} ${c.val}</span>`).join(' | ');
+}
+
+function drawComponent(ctx,comp,x,y,w,h){
+  ctx.strokeStyle=comp.side==='red'?'#f44':'#44f';ctx.lineWidth=1.5;
+  ctx.fillStyle='#001800';
+  if(comp.type==='R'){
+    ctx.strokeRect(x+2,y+4,w-4,h-8);
+    ctx.fillStyle=comp.side==='red'?'#f44':'#44f';ctx.font='7px monospace';
+    ctx.fillText('R',x+w/2-3,y+h/2+2);
+  } else if(comp.type==='C'){
+    ctx.beginPath();ctx.moveTo(x+w/2-4,y+2);ctx.lineTo(x+w/2-4,y+h-2);ctx.stroke();
+    ctx.beginPath();ctx.moveTo(x+w/2+4,y+2);ctx.lineTo(x+w/2+4,y+h-2);ctx.stroke();
+  } else if(comp.type==='L'){
+    for(let i=0;i<3;i++){ctx.beginPath();ctx.arc(x+6+i*7,y+h/2,4,Math.PI,0);ctx.stroke();}
+  } else if(comp.type==='D'){
+    ctx.beginPath();ctx.moveTo(x+4,y+h/2);ctx.lineTo(x+w-4,y+h/2);ctx.stroke();
+    ctx.beginPath();ctx.moveTo(x+w/2-4,y+4);ctx.lineTo(x+w/2+4,y+h/2);ctx.lineTo(x+w/2-4,y+h-4);ctx.closePath();ctx.stroke();
+    ctx.beginPath();ctx.moveTo(x+w/2+4,y+4);ctx.lineTo(x+w/2+4,y+h-4);ctx.stroke();
+  } else if(comp.type==='T'){
+    ctx.beginPath();ctx.arc(x+w/2,y+h/2,7,0,Math.PI*2);ctx.stroke();
+    ctx.fillStyle=comp.side==='red'?'#f44':'#44f';ctx.font='7px monospace';ctx.fillText('T',x+w/2-3,y+h/2+3);
+  } else {
+    ctx.strokeRect(x+2,y+4,w-4,h-8);
+    ctx.fillStyle=comp.side==='red'?'#f44':'#44f';ctx.font='6px monospace';ctx.fillText(comp.type,x+4,y+h/2+2);
+  }
+}
+
+function startWireTimer(){
+  if(wireInterval)clearInterval(wireInterval);
+  wireInterval=setInterval(()=>{
+    wireTimerVal--;
+    document.getElementById('wireTimer').textContent='Осталось: '+wireTimerVal+'с';
+    playSFX('wire');
+    if(wireTimerVal<=0){clearInterval(wireInterval);cutWire('timeout');}
+  },1000);
+}
+
+function cutWire(color){
+  if(wireInterval)clearInterval(wireInterval);
+  document.getElementById('wirePanel').style.display='none';
+  if(color==='timeout'||color!==correctWire){
+    playSFX('boom');
+    if(currentWireCell)triggerExplosion(currentWireCell.r,currentWireCell.c,true);
+    showMessage('💥 НЕВЕРНЫЙ ПРОВОД!\n\nНужно было перерезать '+
+      (correctWire==='red'?'КРАСНЫЙ':'СИНИЙ')+' провод!\n\nСхема была:\nБольший импеданс = безопасная цепь','error');
+  } else {
+    playSFX('defuse');
+    if(currentWireCell){
+      const {r,c}=currentWireCell;
+      revealed[r][c]=true;wired[r][c]=false;
+      bombsDefused++;score+=500;
+      for(let i=0;i<10;i++){
+        particles.push({x:BOARD_X+c*CELL+CELL/2,y:BOARD_Y+r*CELL+CELL/2,vx:(Math.random()-0.5)*4,vy:(Math.random()-0.5)*4-2,life:1,color:'#0f0',size:2+Math.random()*3});
+      }
+    }
+    checkQuests();checkWin();
+    showMessage('✅ ПРОВОД ПЕРЕРЕЗАН!\n\nВы разминировали мину!\n+500 очков\n\n"Повезло, умник..."','success');
+  }
+  currentWireCell=null;
+}
+
+function checkWin(){
+  let allSafe=true;
+  for(let r=0;r<ROWS;r++)for(let c=0;c<COLS;c++){
+    if(board[r][c]!=='M'&&!revealed[r][c]){allSafe=false;break;}
+  }
+  if(allSafe&&!gameOver){
+    gameWon=true;faceState='win';drawFace();
+    score+=1000+(Math.max(0,300-timer)*5);
+    playSFX('defuse');
+    setTimeout(()=>showMessage('🏆 ПОБЕДА!\n\n"Везёт новичкам и идиотам."\n\nОчки: '+score+'\nВремя: '+timer+'с\n\nСледующий уровень?','win'),500);
+  }
+}
+
+function handleClick(e){
+  if(gameState!=='game'||gameOver||gameWon)return;
+  // Исправление 1: проверяем, что элемент явно открыт
+  if(document.getElementById('wirePanel').style.display==='block')return;
+  if(document.getElementById('messageBox').style.display==='block')return;
+  
+  initAudio();
+  const rect=AC.getBoundingClientRect();
+  const sx=e.clientX-rect.left,sy=e.clientY-rect.top;
+  const scaleX=W/rect.width,scaleY=H/rect.height;
+  const gx=sx*scaleX,gy=sy*scaleY;
+  const c=Math.floor((gx-BOARD_X)/CELL),r=Math.floor((gy-BOARD_Y)/CELL);
+  if(r<0||r>=ROWS||c<0||c>=COLS)return;
+  
+  playSFX('click');
+  faceState='worried';drawFace();
+  setTimeout(()=>{if(faceState==='worried'){faceState='normal';drawFace();}},300);
+  
+  // Исправление для правого клика (учитываем тип события)
+  if(e.button===2 || e.type==='contextmenu' || e.ctrlKey){
+    if(!revealed[r][c]){
+      flagged[r][c]=!flagged[r][c];
+      if(flagged[r][c]){minesLeft--;totalFlags++;}else{minesLeft++;}
+      playSFX('flag');checkQuests();updateHUD();
+    }
+    return;
+  }
+  if(!flagged[r][c])revealCell(r,c);
+}
+
+function showMessage(text,type){
+  const box=document.getElementById('messageBox');
+  const colors={quest:'#ff0',error:'#f44',success:'#0f0',win:'#ff0',gameover:'#f44',default:'#f80'};
+  box.style.borderColor=colors[type]||colors.default;
+  document.getElementById('messageText').textContent=text;
+  box.style.display='block';
+  messages.push({text,type});
+}
+
+function dismissMessage(){
+  const box=document.getElementById('messageBox');
+  box.style.display='none';
+  const pending=messages.shift();
+  if(pending&&pending.type==='win'){startNextLevel();}
+  if(pending&&pending.type==='gameover'){returnToMenu();}
+  if(messages.length>0){const m=messages.shift();showMessage(m.text,m.type);}
+}
+
+function startNextLevel(){
+  if(timerInterval)clearInterval(timerInterval);
+  if(musicTimeout)clearTimeout(musicTimeout);
+  startGame(day+1);
+}
+
+function returnToMenu(){
+  if(timerInterval)clearInterval(timerInterval);
+  if(musicTimeout)clearTimeout(musicTimeout);
+  gameState='menu';
+  document.getElementById('menuScreen').style.display='flex';
+  document.getElementById('hud').style.display='none';
+  document.getElementById('statusBar').style.display='none';
+  document.getElementById('questPanel').style.display='none';
+  initAudio();playMenuMusic();
+  menuLoop();
+}
+
+function faceClick(){
+  showMessage(getSnarkyComment(),'default');
+}
+
+function drawFace(){
+  FCTX.fillStyle='#1a0a00';FCTX.fillRect(0,0,40,40);
+  FCTX.strokeStyle='#f80';FCTX.lineWidth=1;FCTX.strokeRect(0,0,40,40);
+  FCTX.fillStyle='#f4a050';FCTX.beginPath();FCTX.arc(20,20,14,0,Math.PI*2);FCTX.fill();
+  if(faceState==='dead'){
+    FCTX.fillStyle='#888';FCTX.beginPath();FCTX.arc(20,20,14,0,Math.PI*2);FCTX.fill();
+    FCTX.strokeStyle='#000';FCTX.lineWidth=2;
+    FCTX.beginPath();FCTX.moveTo(14,14);FCTX.lineTo(18,18);FCTX.moveTo(18,14);FCTX.lineTo(14,18);FCTX.stroke();
+    FCTX.beginPath();FCTX.moveTo(22,14);FCTX.lineTo(26,18);FCTX.moveTo(26,14);FCTX.lineTo(22,18);FCTX.stroke();
+    FCTX.beginPath();FCTX.arc(20,26,6,0,Math.PI);FCTX.stroke();
+    FCTX.fillStyle='#aaa';FCTX.font='6px monospace';FCTX.fillText('R.I.P',11,38);
+  } else if(faceState==='win'){
+    FCTX.strokeStyle='#000';FCTX.lineWidth=2;
+    FCTX.beginPath();FCTX.arc(15,17,3,0,Math.PI*2);FCTX.stroke();
+    FCTX.beginPath();FCTX.arc(25,17,3,0,Math.PI*2);FCTX.stroke();
+    FCTX.beginPath();FCTX.arc(20,24,7,Math.PI,0);FCTX.stroke();
+    FCTX.fillStyle='#ff0';FCTX.font='8px monospace';FCTX.fillText(':D',12,32);
+  } else if(faceState==='worried'){
+    FCTX.strokeStyle='#000';FCTX.lineWidth=2;
+    FCTX.beginPath();FCTX.arc(15,18,3,0,Math.PI*2);FCTX.stroke();
+    FCTX.beginPath();FCTX.arc(25,18,3,0,Math.PI*2);FCTX.stroke();
+    FCTX.beginPath();FCTX.arc(20,28,5,Math.PI,0,true);FCTX.stroke();
+    FCTX.fillStyle='#f80';FCTX.beginPath();FCTX.moveTo(13,14);FCTX.lineTo(17,16);FCTX.stroke();
+    FCTX.beginPath();FCTX.moveTo(27,14);FCTX.lineTo(23,16);FCTX.stroke();
+  } else {
+    FCTX.strokeStyle='#000';FCTX.lineWidth=2;
+    FCTX.beginPath();FCTX.arc(15,18,3,0,Math.PI*2);FCTX.stroke();
+    FCTX.beginPath();FCTX.arc(25,18,3,0,Math.PI*2);FCTX.stroke();
+    FCTX.beginPath();FCTX.arc(20,26,5,0,Math.PI);FCTX.stroke();
+  }
+}
+
+function drawBody(){
+  BCTX.fillStyle='#1a0a00';BCTX.fillRect(0,0,160,55);
+  const alive='#4a8';const hurt='#f44';const missing='#333';
+  const headCol=hp>30?alive:hurt;
+  BCTX.fillStyle=headCol;BCTX.beginPath();BCTX.arc(80,10,8,0,Math.PI*2);BCTX.fill();
+  const torsoCol=armor>30?'#48a':hurt;
+  BCTX.fillStyle=torsoCol;BCTX.fillRect(68,18,24,18);
+  if(injuries.leftArm){BCTX.fillStyle=missing;BCTX.fillRect(50,18,16,10);}
+  else{BCTX.fillStyle=alive;BCTX.fillRect(50,18,16,10);}
+  if(injuries.rightArm){BCTX.fillStyle=missing;BCTX.fillRect(94,18,16,10);}
+  else{BCTX.fillStyle=alive;BCTX.fillRect(94,18,16,10);}
+  if(injuries.leftLeg){BCTX.fillStyle=missing;}
+  else{BCTX.fillStyle=alive;}
+  BCTX.fillRect(68,36,10,15);
+  if(injuries.rightLeg){BCTX.fillStyle=missing;}
+  else{BCTX.fillStyle=alive;}
+  BCTX.fillRect(82,36,10,15);
+  if(injuries.leftArm){BCTX.fillStyle='#f44';BCTX.font='7px monospace';BCTX.fillText('✂ Л.РУКА',2,28);}
+  if(injuries.rightArm){BCTX.fillStyle='#f44';BCTX.font='7px monospace';BCTX.fillText('✂ П.РУКА',110,28);}
+  if(injuries.leftLeg){BCTX.fillStyle='#f44';BCTX.font='7px monospace';BCTX.fillText('✂Нога',2,50);}
+  if(injuries.rightLeg){BCTX.fillStyle='#f44';BCTX.font='7px monospace';BCTX.fillText('✂Нога',120,50);}
+  BCTX.strokeStyle='#f80';BCTX.lineWidth=1;BCTX.strokeRect(0,0,160,55);
+}
+
+const numColors=['#888','#00f','#0a0','#f00','#008','#800','#088','#000','#888'];
+
+function drawBoard(){
+  if(!isDay){
+    CTX.fillStyle='#000018';CTX.fillRect(0,0,W,H);
+    for(let i=0;i<50;i++){
+      const sx=(i*73)%W,sy=(i*37)%H;
+      CTX.fillStyle='rgba(255,255,255,'+(0.3+Math.sin(blinkFrame*0.05+i)*0.2)+')';
+      CTX.fillRect(sx,sy,1,1);
+    }
+  } else {
+    CTX.fillStyle='#1a1a2e';CTX.fillRect(0,0,W,H);
+    const skyH=BOARD_Y;
+    const skyGrad=CTX.createLinearGradient(0,0,0,skyH);
+    skyGrad.addColorStop(0,'#1a1a3e');skyGrad.addColorStop(1,'#2a2a4e');
+    CTX.fillStyle=skyGrad;CTX.fillRect(0,0,W,skyH);
+  }
+  for(let r=0;r<ROWS;r++){
+    for(let c=0;c<COLS;c++){
+      const x=BOARD_X+c*CELL,y=BOARD_Y+r*CELL;
+      if(revealed[r][c]){
+        if(board[r][c]==='M'){
+          if(wired[r][c]&&!gameOver){
+            const pulse=Math.sin(blinkFrame*0.2);
+            CTX.fillStyle=`rgba(255,${100+pulse*50},0,0.9)`;CTX.fillRect(x,y,CELL,CELL);
+            CTX.strokeStyle='#f80';CTX.lineWidth=2;CTX.strokeRect(x+1,y+1,CELL-2,CELL-2);
+            CTX.fillStyle='#ff0';CTX.font='16px monospace';CTX.textAlign='center';
+            CTX.fillText('⚡',x+CELL/2,y+CELL/2+6);
+            CTX.strokeStyle='#f00';CTX.lineWidth=1;
+            CTX.beginPath();CTX.arc(x+CELL/2,y+CELL/2,CELL/2-2,0,Math.PI*2*(0.5+0.5*pulse));CTX.stroke();
+          } else {
+            CTX.fillStyle='#3a0000';CTX.fillRect(x,y,CELL,CELL);
+            CTX.fillStyle='#f00';CTX.font='16px monospace';CTX.textAlign='center';
+            CTX.fillText('💣',x+CELL/2,y+CELL/2+6);
+          }
+        } else {
+          CTX.fillStyle='#2a2a2a';CTX.fillRect(x,y,CELL,CELL);
+          CTX.strokeStyle='#555';CTX.lineWidth=0.5;CTX.strokeRect(x,y,CELL,CELL);
+          if(board[r][c]>0){
+            CTX.fillStyle=numColors[board[r][c]]||'#fff';
+            CTX.font='bold 14px monospace';CTX.textAlign='center';
+            CTX.fillText(board[r][c],x+CELL/2,y+CELL/2+5);
+          }
+        }
+      } else if(flagged[r][c]){
+        CTX.fillStyle=isDay?'#2a1a00':'#1a0a00';CTX.fillRect(x,y,CELL,CELL);
+        CTX.strokeStyle='#f80';CTX.lineWidth=1;CTX.strokeRect(x,y,CELL,CELL);
+        CTX.font='14px monospace';CTX.textAlign='center';
+        CTX.fillText('🚩',x+CELL/2,y+CELL/2+5);
+      } else {
+        const shade=isDay?`hsl(220,20%,${16+((r+c)%2)*4}%)`:`hsl(240,30%,${8+((r+c)%2)*3}%)`;
+        CTX.fillStyle=shade;CTX.fillRect(x,y,CELL,CELL);
+        CTX.strokeStyle=isDay?'#334':'#223';CTX.lineWidth=0.5;CTX.strokeRect(x,y,CELL,CELL);
+        if((r+c)%4===0){CTX.fillStyle='rgba(255,255,255,0.03)';CTX.fillRect(x,y,CELL,CELL);}
+      }
+    }
+  }
+  CTX.strokeStyle='#f80';CTX.lineWidth=2;
+  CTX.strokeRect(BOARD_X,BOARD_Y,COLS*CELL,ROWS*CELL);
+  particles=particles.filter(p=>p.life>0);
+  particles.forEach(p=>{
+    CTX.globalAlpha=p.life;CTX.fillStyle=p.color;
+    CTX.fillRect(p.x,p.y,p.size,p.size);
+    p.x+=p.vx;p.y+=p.vy;p.vy+=0.2;p.life-=0.03;p.size*=0.97;
+  });
+  CTX.globalAlpha=1;
+}
+
+let gameRunning=false;
+function gameLoop(){
+  if(gameState!=='game'){gameRunning=false;return;}
+  gameRunning=true;
+  blinkFrame++;
+  CTX.clearRect(0,0,W,H);
+  drawBoard();
+  requestAnimationFrame(gameLoop);
+}
+
+let menuRunning=false;
+function menuLoop(){
+  if(gameState!=='menu'){menuRunning=false;return;}
+  menuRunning=true;
+  drawMenu();
+  requestAnimationFrame(menuLoop);
+}
+
+let menuFrame=0;
+function drawMenu(){
+  menuFrame++;
+  MCTX.fillStyle='#000014';MCTX.fillRect(0,0,600,600);
+  for(let i=0;i<80;i++){
+    const sx=(i*73+menuFrame*0.3)%600,sy=(i*37+menuFrame*0.1)%600;
+    MCTX.fillStyle=`rgba(255,255,255,${0.2+Math.sin(menuFrame*0.05+i)*0.15})`;
+    MCTX.fillRect(sx,sy,1,1);
+  }
+  const cx=300,cy=150;
+  MCTX.fillStyle=`hsl(${menuFrame*2%360},80%,50%)`;
+  MCTX.font='bold 42px monospace';MCTX.textAlign='center';MCTX.shadowColor='#f80';MCTX.shadowBlur=20;
+  MCTX.fillText('💣 САПЁР-ЭКСТРИМ',cx,cy-20);
+  MCTX.shadowBlur=0;
+  MCTX.fillStyle='#0ff';MCTX.font='16px monospace';
+  MCTX.fillText('ULTRA DEMOLITION FORCE',cx,cy+15);
+  MCTX.fillStyle='#f80';MCTX.font='12px monospace';
+  MCTX.fillText('"Взрывайтесь с комфортом"',cx,cy+35);
+  MCTX.strokeStyle='#f80';MCTX.lineWidth=1;
+  MCTX.strokeRect(160,195,280,210);
+  const menuItems=[
+    {label:'► НОВАЯ ИГРА',y:230,action:()=>{initAudio();if(musicTimeout)clearTimeout(musicTimeout);startGame(1);}},
+    {label:'► ПРОДОЛЖИТЬ',y:270,action:()=>loadGame()},
+    {label:'► ОБУЧЕНИЕ',y:310,action:()=>showMessage('ЛКМ - открыть клетку\nПКМ/Ctrl+ЛКМ - флажок\nПКМ на мине с ⚡ - решить схему!\nБольший импеданс цепи = провод для обрезки\nR=резистор, C=конденсатор, L=катушка\nD=диод, T=транзистор, Z=стабилитрон','default')},
+    {label:'► АВТОРЫ',y:350,action:()=>showMessage('САПЁР-ЭКСТРИМ v1.0\n\nРазработано: AI Corp\n"Мы не несём ответственности\nза потерянные конечности"\n\n©2024 Взрывное Удовольствие','default')},
+  ];
+  menuItems.forEach((item,i)=>{
+    const hover=Math.sin(menuFrame*0.05+i)*3;
+    MCTX.fillStyle=`hsl(${40+i*20},100%,${60+Math.sin(menuFrame*0.03+i*1.5)*10}%)`;
+    MCTX.font='18px monospace';MCTX.textAlign='center';
+    MCTX.fillText(item.label,cx+hover,item.y);
+  });
+  MCTX.fillStyle='#333';MCTX.fillRect(160,195,280,10);
+  MCTX.fillStyle='rgba(255,150,0,0.1)';
+  const hoverIdx=Math.floor(menuFrame/60)%4;
+  MCTX.fillRect(160,205+hoverIdx*40,280,36);
+  const scanY=(menuFrame*2)%600;
+  MCTX.fillStyle='rgba(0,255,100,0.03)';
+  MCTX.fillRect(0,scanY,600,3);
+  MCTX.fillStyle='#f80';MCTX.font='11px monospace';MCTX.textAlign='center';
+  MCTX.fillText('PlayStation® 1 Edition — Chiptune Engine v2.0',cx,430);
+  MCTX.fillStyle='#555';MCTX.font='10px monospace';
+  MCTX.fillText('Щёлкните для выбора • ПКМ = флажок в игре',cx,450);
+  const fps=`FRAME: ${menuFrame}`;
+  MCTX.fillStyle='#333';MCTX.font='9px monospace';MCTX.textAlign='left';
+  MCTX.fillText(fps,10,590);
+}
+
+MC.addEventListener('click',(e)=>{
+  const rect=MC.getBoundingClientRect();
+  const sx=e.clientX-rect.left,sy=e.clientY-rect.top;
+  const scaleY=600/rect.height;
+  const gy=sy*scaleY;
+  initAudio();
+  if(gy>210&&gy<250){if(musicTimeout)clearTimeout(musicTimeout);startGame(1);}
+  else if(gy>250&&gy<290){loadGame();}
+  else if(gy>290&&gy<330){showMessage('ЛКМ - открыть клетку\nПКМ/Ctrl+ЛКМ - флажок\nЭлектро-мина ⚡ - решите схему!\nБольший импеданс = провод обрезки\nR,C,L,D,T,Z - компоненты схемы\nДень/ночь меняются автоматически','default');}
+  else if(gy>330&&gy<370){showMessage('САПЁР-ЭКСТРИМ\n\n"Умри красиво, взорвись стильно"\n\nQuests, Day/Night, Схемотехника,\nChiptune OST, система ранений','default');}
+});
+
+AC.addEventListener('click',handleClick);
+AC.addEventListener('contextmenu',(e)=>{
+  e.preventDefault();
+  handleClick(e);
+});
+
+function showSavePanel(){
+  const panel=document.getElementById('savePanel');
+  const slots=document.getElementById('saveSlots');
+  slots.innerHTML='';
+  for(let i=1;i<=3;i++){
+    const save=localStorage.getItem('minesweeper_save_'+i);
+    const info=save?JSON.parse(save):null;
+    const div=document.createElement('div');
+    div.style.cssText='border:1px solid #08f;padding:8px;margin-bottom:4px;display:flex;justify-content:space-between;align-items:center;gap:8px';
+    div.innerHTML=`<span style="color:#0ff;font-size:11px">Слот ${i}: ${info?`Д${info.day} Очки:${info.score} HP:${info.hp}`:'— пусто —'}</span>`;
+    const saveBtn=document.createElement('button');
+    saveBtn.textContent='СОХР';saveBtn.className='clickable';
+    saveBtn.style.cssText='background:#002;border:1px solid #0f0;color:#0f0;padding:3px 8px;cursor:pointer;font-family:monospace;font-size:10px';
+    saveBtn.onclick=()=>saveGame(i);
+    const loadBtn=document.createElement('button');
+    loadBtn.textContent='ЗАГР';loadBtn.className='clickable';
+    loadBtn.disabled=!info;
+    loadBtn.style.cssText=`background:#001;border:1px solid #08f;color:${info?'#08f':'#334'};padding:3px 8px;cursor:${info?'pointer':'default'};font-family:monospace;font-size:10px`;
+    loadBtn.onclick=()=>{if(info)loadGameSlot(i);};
+    div.appendChild(saveBtn);div.appendChild(loadBtn);
+    slots.appendChild(div);
+  }
+  panel.style.display='block';
+}
+
+function hideSavePanel(){document.getElementById('savePanel').style.display='none';}
+
+function saveGame(slot){
+  if(gameState!=='game')return;
+  const data={board,revealed,flagged,wired,totalMines,minesLeft,score,timer,hp,armor,injuries,day,isDay,dayProgress,quests,totalFlags,bombsDefused,bombsExploded,currentTrack};
+  localStorage.setItem('minesweeper_save_'+slot,JSON.stringify(data));
+  hideSavePanel();showMessage('💾 Сохранено в слот '+slot,'success');
+}
+
+function loadGame(){
+  for(let i=1;i<=3;i++){
+    const save=localStorage.getItem('minesweeper_save_'+i);
+    if(save){showSavePanel();return;}
+  }
+  showMessage('Нет сохранений!','error');
+}
+
+function loadGameSlot(slot){
+  const save=localStorage.getItem('minesweeper_save_'+slot);
+  if(!save)return;
+  const data=JSON.parse(save);
+  hideSavePanel();
+  Object.assign(window,{board:data.board,revealed:data.revealed,flagged:data.flagged,wired:data.wired,totalMines:data.totalMines,minesLeft:data.minesLeft,score:data.score,timer:data.timer,hp:data.hp,armor:data.armor,injuries:data.injuries,day:data.day,isDay:data.isDay,dayProgress:data.dayProgress,quests:data.quests||[],totalFlags:data.totalFlags||0,bombsDefused:data.bombsDefused||0,bombsExploded:data.bombsExploded||0,currentTrack:data.currentTrack||0});
+  gameOver=false;gameWon=false;particles=[];faceState='normal';
+  document.getElementById('menuScreen').style.display='none';
+  document.getElementById('hud').style.display='flex';
+  document.getElementById('statusBar').style.display='flex';
+  document.getElementById('questPanel').style.display='block';
+  AC.style.display='block';
+  gameState='game';
+  updateHUD();updateQuestUI();drawBody();drawFace();
+  if(timerInterval)clearInterval(timerInterval);
+  timerInterval=setInterval(()=>{if(!gameOver&&!gameWon&&gameState==='game'){timer++;dayProgress+=0.5;if(dayProgress>=60){dayProgress=0;isDay=!isDay;updateDayNight();}updateHUD();}},1000);
+  initAudio();currentTrack=data.currentTrack||0;playGameMusic();
+  gameLoop();
+  showMessage('💾 Игра загружена!\nУдачи, герой...','success');
+}
+
+initAudio();
+playMenuMusic();
+menuLoop();
+drawFace();
+drawBody();
+</script>
